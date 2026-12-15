@@ -1,6 +1,7 @@
 // ── Picos de consumo por tractor ───────────────────────────────
 // Agrupa los consumos por tractor y día, calcula el rendimiento diario
-// y lo compara contra el promedio de sus últimos días en el MISMO trabajo.
+// y lo compara contra el promedio histórico del tractor en el MISMO trabajo
+// (todos los demás días registrados en ese trabajo).
 //
 // - Tractores con horómetro funcionando: L/hr del día (litros ÷ horas).
 // - Tractores sin horómetro (#5, #6, #7): litros por día.
@@ -13,8 +14,7 @@ export const TRACTORES_PICOS = [
 export const TRACTORES_SIN_HOROMETRO = ["Tractor #5", "Tractor #6", "Tractor #7"];
 
 export const PICO_UMBRAL = 0.30;   // 30 % arriba del promedio
-export const PICO_VENTANA = 10;    // últimos 10 días en ese trabajo
-export const PICO_MIN_HIST = 3;    // mínimo de días previos para comparar
+export const PICO_MIN_HIST = 1;    // basta con otro día en ese trabajo para comparar
 const MAX_HORAS_DIA = 24;          // horas mayores se consideran error de captura
 
 function fechaStr(d) {
@@ -56,21 +56,20 @@ export function calcularPicos(consumos) {
       .filter(d => d.valor !== null)
       .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
-    // Promedio móvil por trabajo (solo días anteriores)
-    const historial = {};
+    // Promedio histórico por trabajo: todos los demás días del tractor en ese trabajo
+    const porTrabajo = {};
+    lista.forEach(d => { (porTrabajo[d.trabajo] = porTrabajo[d.trabajo] || []).push(d.valor); });
     lista.forEach(d => {
       d.promedio = null; d.pct = null; d.pico = false; d.evaluable = false;
       if (d.trabajo === "Varios" || d.trabajo === "Sin trabajo") return;
-      const prev = historial[d.trabajo] || [];
-      if (prev.length >= PICO_MIN_HIST) {
-        const ult = prev.slice(-PICO_VENTANA);
-        const prom = ult.reduce((s, v) => s + v, 0) / ult.length;
-        d.promedio = prom;
-        d.pct = prom > 0 ? (d.valor - prom) / prom : null;
-        d.pico = d.pct !== null && d.pct > PICO_UMBRAL;
-        d.evaluable = true;
-      }
-      historial[d.trabajo] = [...prev, d.valor];
+      const vals = porTrabajo[d.trabajo];
+      const otros = vals.length - 1;
+      if (otros < PICO_MIN_HIST) return;
+      const prom = (vals.reduce((s, v) => s + v, 0) - d.valor) / otros;
+      d.promedio = prom;
+      d.pct = prom > 0 ? (d.valor - prom) / prom : null;
+      d.pico = d.pct !== null && d.pct > PICO_UMBRAL;
+      d.evaluable = true;
     });
 
     if (lista.length > 0) {

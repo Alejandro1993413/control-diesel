@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { PICO_UMBRAL, PICO_VENTANA } from "./picos";
+import { PICO_UMBRAL } from "./picos";
 
 const card = { background: "#18181b", border: "1px solid #27272a", borderRadius: 16, padding: 20 };
 const MAX_DIAS = 30;
@@ -77,7 +77,7 @@ function Grafica({ dias, medida }) {
           {medida === "L/hr" && <> ({activo.litros} L en {activo.horas} hr)</>}
           {activo.promedio !== null
             ? <> · promedio {activo.promedio.toFixed(1)} {medida} ({activo.pct >= 0 ? "+" : ""}{Math.round(activo.pct * 100)}%)</>
-            : <> · {activo.trabajo === "Varios" ? "día con varios trabajos, no se compara" : "todavía no hay suficiente historial en este trabajo"}</>}
+            : <> · {activo.trabajo === "Varios" ? "día con varios trabajos, no se compara" : "es el único día registrado en este trabajo"}</>}
         </div>
       ) : (
         <div style={{ marginTop: 10, fontSize: 11, color: "#52525b" }}>Toca una barra para ver el detalle del día.</div>
@@ -110,7 +110,7 @@ export default function PicosTab({ datos }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={{ fontSize: 13, color: "#71717a" }}>
         Consumo diario por tractor. Un día se marca como <b style={{ color: "#fca5a5" }}>pico</b> cuando gasta más de {Math.round(PICO_UMBRAL * 100)}% arriba
-        del promedio de sus últimos {PICO_VENTANA} días <b>en el mismo trabajo</b>. Tractores 1–4 en L/hr; 5, 6 y 7 (sin horómetro) en litros por día.
+        del promedio histórico de ese tractor <b>en el mismo trabajo</b>. Tractores 1–4 en L/hr; 5, 6 y 7 (sin horómetro) en litros por día.
       </div>
 
       <div style={card}>

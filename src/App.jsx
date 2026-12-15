@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
+import { calcularPicos } from "./picos";
+import PicosTab from "./PicosTab";
 
 const TRABAJOS = [
   "Rastreo", "Barbecho", "Zanjeo", "Cultivo liliston",
@@ -635,10 +637,13 @@ export default function DieselControl() {
     }));
   }, [consumos]);
 
+  // ── Picos diarios por tractor (pestaña Picos) ────────────
+  const picosData = useMemo(() => calcularPicos(consumos), [consumos]);
+
   // ── Alertas de anomalías ──────────────────────────────────
   const alertasRaw = useMemo(() => {
     const resultado = [];
-    const LITROS_MULT = 2.0;
+    const LITROS_MULT = 1.3; // avisa cuando la carga supera 30% el promedio del tractor
 
     // ── 1. Carga inusual por unidad (litros por registro) ────
     const mapaUnidad = {};
@@ -656,7 +661,7 @@ export default function DieselControl() {
       if (prom > 0 && litros > prom * LITROS_MULT && mapaUnidad[c.unidad].length >= 3) {
         resultado.push({
           tipo: "litros",
-          nivel: litros > prom * 3 ? "rojo" : "naranja",
+          nivel: litros > prom * 1.6 ? "rojo" : "naranja",
           fecha: c.fecha, unidad: c.unidad, litros,
           promedio: prom.toFixed(0),
           msg: `Carga inusual: ${litros} L (promedio histórico ${prom.toFixed(0)} L)`,
@@ -666,42 +671,23 @@ export default function DieselControl() {
       }
     });
 
-    // ── 2. Rendimiento L/hr por tractor+trabajo sube de golpe ─
-    // Calcula el L/hr promedio histórico acumulado de cada par unidad+trabajo
-    // y compara contra el último registro individual
-    const lphHist = {}; // key → { suma, count, lphArr }
-    // Usamos registros ordenados por fecha para detectar el último
-    const consSorted = [...consumos]
-      .filter(c => tieneHorometro(c.unidad) && Number(c.horas) > 0 && Number(c.litros) > 0)
-      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
-
-    consSorted.forEach(c => {
-      const k = `${c.unidad}||${c.trabajo || "Sin trabajo"}`;
-      if (!lphHist[k]) lphHist[k] = { unidad: c.unidad, trabajo: c.trabajo || "Sin trabajo", vals: [] };
-      lphHist[k].vals.push({ lph: Number(c.litros) / Number(c.horas), id: c.id, fecha: c.fecha, litros: Number(c.litros), horas: Number(c.horas) });
-    });
-
-    Object.values(lphHist).forEach(({ unidad, trabajo, vals }) => {
-      if (vals.length < 4) return; // necesitamos historial suficiente
-      const ultimo = vals[vals.length - 1];
-      const anteriores = vals.slice(0, -1);
-      const promLph = anteriores.reduce((s, v) => s + v.lph, 0) / anteriores.length;
-      const pct = promLph > 0 ? ((ultimo.lph - promLph) / promLph) * 100 : 0;
-      if (pct > alertaUmbral) {
-        resultado.push({
-          tipo: "rendimiento",
-          nivel: pct > alertaUmbral * 2 ? "rojo" : "naranja",
-          fecha: ultimo.fecha,
-          unidad, trabajo,
-          litros: ultimo.litros,
-          lph: ultimo.lph.toFixed(2),
-          promLph: promLph.toFixed(2),
-          pctSobre: Math.round(pct),
-          msg: `Rendimiento inusual en ${trabajo}: ${ultimo.lph.toFixed(2)} L/hr (histórico ${promLph.toFixed(2)} L/hr, +${Math.round(pct)}%)`,
-          id: ultimo.id,
-          key: `rendimiento-${unidad}-${trabajo}`,
-        });
-      }
+    // ── 2. Picos de rendimiento por tractor + mismo trabajo ──
+    // (misma lógica que la pestaña Picos; solo los días recientes)
+    const limite = new Date();
+    limite.setDate(limite.getDate() - alertaVentana);
+    const limiteStr = limite.toISOString().slice(0, 10);
+    picosData.picos.filter(p => p.fecha >= limiteStr).forEach(p => {
+      const pct = Math.round(p.pct * 100);
+      resultado.push({
+        tipo: "rendimiento",
+        nivel: pct >= 60 ? "rojo" : "naranja",
+        fecha: p.fecha, unidad: p.unidad, trabajo: p.trabajo,
+        litros: p.litros,
+        pctSobre: pct,
+        msg: `Pico en ${p.trabajo}: ${p.valor.toFixed(1)} ${p.unidadMedida} (promedio ${p.promedio.toFixed(1)}, +${pct}%)`,
+        id: `pico-${p.unidad}-${p.fecha}`,
+        key: `pico-${p.unidad}-${p.fecha}`,
+      });
     });
 
     // ── 3. Ritmo de consumo general ───────────────────────────
@@ -740,7 +726,7 @@ export default function DieselControl() {
 
     const orden = { rojo: 0, naranja: 1, gris: 2 };
     return resultado.sort((a, b) => orden[a.nivel] - orden[b.nivel] || String(b.fecha).localeCompare(String(a.fecha)));
-  }, [consumos, alertaVentana, alertaUmbral]);
+  }, [consumos, picosData, alertaVentana, alertaUmbral]);
 
   // Filtrar alertas ignoradas
   const alertas = useMemo(
@@ -880,6 +866,7 @@ export default function DieselControl() {
     { id: "entrada",   label: "Entradas", icon: "⛽" },
     { id: "reportes",  label: "Reportes", icon: "📋" },
     { id: "unidades",  label: "Unidades", icon: "🚜" },
+    { id: "picos",     label: "Picos",    icon: "📈" },
   ];
 
   const msgStyle = {
@@ -1051,7 +1038,7 @@ export default function DieselControl() {
                     })}
                   </div>
                   <div style={{ fontSize: 10, color: "#3f3f46", marginTop: 10 }}>
-                    Carga inusual: registro 2× el promedio de esa unidad (mín. 3). Rendimiento: último L/hr del tractor vs histórico por trabajo (mín. 4). Ritmo: L/día activo reciente vs histórico. × descarta la alerta hasta recargar.
+                    Carga inusual: carga 30% arriba del promedio de esa unidad (mín. 3). Pico: día con más de 30% sobre el promedio del tractor en el mismo trabajo (ver pestaña Picos). Ritmo: L/día activo reciente vs histórico. × descarta la alerta hasta recargar.
                   </div>
                 </>
               )}
@@ -1598,6 +1585,9 @@ export default function DieselControl() {
             </div>
           </div>
         )}
+
+        {/* PICOS */}
+        {tab === "picos" && <PicosTab datos={picosData} />}
 
         {/* UNIDADES */}
         {tab === "unidades" && (

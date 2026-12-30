@@ -919,7 +919,7 @@ export default function DieselControl() {
           <button onClick={cargarDatos} style={{ background: "#27272a", border: "1px solid #3f3f46", color: "#a1a1aa", borderRadius: 8, padding: "6px 12px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>↻ Actualizar</button>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 11, color: "#71717a" }}>Saldo</div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: saldo >= 0 ? "#10b981" : "#ef4444" }}>{saldo.toLocaleString()} L</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: saldoTanque >= 0 ? "#10b981" : "#ef4444" }}>{saldoTanque.toLocaleString()} L</div>
           </div>
         </div>
       </div>
@@ -957,7 +957,7 @@ export default function DieselControl() {
               {[
                 { label: "Diesel recibido",  value: `${totalEntradas.toLocaleString()} L`, sub: `${entradas.filter(e => !e.esAjuste).length} cargas`,   color: "#3b82f6", icon: "⬆" },
                 { label: "Diesel consumido", value: `${totalConsumo.toLocaleString()} L`,  sub: `${consumos.length} registros`, color: "#f59e0b", icon: "⬇" },
-                { label: "Saldo disponible", value: `${saldo.toLocaleString()} L`, sub: saldo >= 0 ? "En existencia" : "¡DÉFICIT!", color: saldo >= 100 ? "#10b981" : "#ef4444", icon: saldo >= 0 ? "✓" : "!" },
+                { label: "Saldo disponible", value: `${saldoTanque.toLocaleString()} L`, sub: `${saldoTanque >= 0 ? "" : "¡DÉFICIT! · "}De la última carga (${litrosCicloActual.toLocaleString()} L)`, color: saldoTanque >= 100 ? "#10b981" : "#ef4444", icon: saldoTanque >= 0 ? "✓" : "!" },
                 { label: "Unidades activas", value: rendimientos.length, sub: "con registros", color: "#8b5cf6", icon: "🚜" },
               ].map(s => (
                 <div key={s.label} style={{ background: "#18181b", borderRadius: 14, padding: "16px", border: `1px solid ${s.color}30`, position: "relative", overflow: "hidden" }}>
@@ -971,14 +971,14 @@ export default function DieselControl() {
 
             <div style={S.card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#a1a1aa" }}>Balance de combustible</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#a1a1aa" }}>Balance de la última carga</span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: pctConsumo > 80 ? "#ef4444" : "#f59e0b" }}>{pctConsumo.toFixed(1)}% consumido</span>
               </div>
               <div style={{ height: 12, background: "#27272a", borderRadius: 99, overflow: "hidden" }}>
                 <div style={{ height: "100%", width: `${pctConsumo}%`, background: pctConsumo > 80 ? "linear-gradient(90deg,#f59e0b,#ef4444)" : "linear-gradient(90deg,#10b981,#f59e0b)", borderRadius: 99, transition: "width 0.8s ease" }} />
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#52525b", marginTop: 6 }}>
-                <span>0 L</span><span>{totalEntradas.toLocaleString()} L</span>
+                <span>0 L</span><span>{litrosCicloActual.toLocaleString()} L</span>
               </div>
             </div>
 
